@@ -23,7 +23,7 @@ const salesService = {
    * Create a new sale with line items
    * Runs inside a PostgreSQL transaction for atomicity
    */
-  async create(userId, { id, items, discount, payment_type, customer_name, payment_status, created_at }) {
+  async create(userId, { id, items, discount, final_amount, payment_type, customer_name, payment_status, created_at }) {
     const client = await salesRepository.getClient();
 
     try {
@@ -48,8 +48,11 @@ const salesService = {
         });
       }
 
-      // Apply discount
-      const finalAmount = totalAmount - (discount || 0);
+      // Preserve client-computed final_amount (includes tax) if provided, else compute from subtotal - discount
+      const finalAmount =
+        final_amount !== undefined && final_amount !== null
+          ? Number(final_amount)
+          : totalAmount - (discount || 0);
 
       // 1. Create the sale header with local created_at
       const sale = await salesRepository.createSale(

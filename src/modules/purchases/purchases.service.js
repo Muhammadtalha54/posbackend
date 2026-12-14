@@ -63,8 +63,13 @@ const purchasesService = {
           client, item.id, purchaseId, item.product_id, item.quantity, item.unit_cost, item.total_cost
         );
 
-        // Increase product stock
-        const stockResult = await productsRepository.increaseStock(item.product_id, item.quantity, client);
+        // Increase product stock and update latest unit purchase cost atomically
+        const stockResult = await productsRepository.increaseStock(
+          item.product_id,
+          item.quantity,
+          client,
+          item.unit_cost
+        );
         if (!stockResult) {
           throw new Error(`Product ${item.product_id} not found or deleted.`);
         }

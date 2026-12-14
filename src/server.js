@@ -33,10 +33,19 @@ async function startServer() {
     console.log(`🔗 API:    http://0.0.0.0:${config.port}/api\n`);
   });
 
-  // Verify database connection asynchronously
+  // Verify database connection asynchronously and ensure critical columns exist
   try {
     await pool.query('SELECT NOW()');
     console.log('✅ PostgreSQL connected successfully.');
+    await pool.query(`
+      ALTER TABLE products ADD COLUMN IF NOT EXISTS low_stock_threshold INTEGER NOT NULL DEFAULT 10;
+      ALTER TABLE sales ADD COLUMN IF NOT EXISTS customer_name TEXT;
+      ALTER TABLE sales ADD COLUMN IF NOT EXISTS payment_status TEXT DEFAULT 'paid';
+      ALTER TABLE purchases ADD COLUMN IF NOT EXISTS paid_amount INTEGER DEFAULT 0;
+      ALTER TABLE purchases ADD COLUMN IF NOT EXISTS due_amount INTEGER DEFAULT 0;
+      ALTER TABLE purchases ADD COLUMN IF NOT EXISTS payment_status TEXT DEFAULT 'paid';
+      ALTER TABLE purchases ADD COLUMN IF NOT EXISTS payment_type TEXT DEFAULT 'cash';
+    `);
   } catch (err) {
     console.error('⚠️ Database connection warning:', err.message);
   }

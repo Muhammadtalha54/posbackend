@@ -61,13 +61,16 @@ const purchasesRepository = {
   async findAllByUser(userId, limit, offset) {
     const query = `
       SELECT p.*,
-        json_agg(json_build_object(
-          'id', pi.id,
-          'product_id', pi.product_id,
-          'quantity', pi.quantity,
-          'unit_cost', pi.unit_cost,
-          'total_cost', pi.total_cost
-        )) AS items
+        COALESCE(
+          json_agg(json_build_object(
+            'id', pi.id,
+            'product_id', pi.product_id,
+            'quantity', pi.quantity,
+            'unit_cost', pi.unit_cost,
+            'total_cost', pi.total_cost
+          )) FILTER (WHERE pi.id IS NOT NULL),
+          '[]'::json
+        ) AS items
       FROM purchases p
       LEFT JOIN purchase_items pi ON p.id = pi.purchase_id
       WHERE p.user_id = $1
@@ -95,6 +98,18 @@ const purchasesRepository = {
       RETURNING *
     `;
     const { rows } = await pool.query(query, [id, userId]);
+    return rows[0];
+  },
+
+  /** Update partial or full payment amounts on a purchase */
+  async updatePurchasePayment(id, userId, paidAmount, dueAmount, paymentStatus) {
+    const query = `
+      UPDATE purchases
+      SET paid_amount = $3, due_amount = $4, payment_status = $5, updated_at = NOW()
+      WHERE id = $1 AND user_id = $2
+      RETURNING *
+    `;
+    const { rows } = await pool.query(query, [id, userId, paidAmount, dueAmount, paymentStatus]);
     return rows[0];
   },
 };

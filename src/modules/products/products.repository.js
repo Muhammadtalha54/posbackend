@@ -112,12 +112,13 @@ const productsRepository = {
 
   /**
    * Decrease stock for a product (used during sales)
-   * Clamped to minimum 0 to prevent negative stock
+   * Clamped to minimum 0 to prevent negative stock.
+   * Allows soft-deleted products so historical offline sales still sync cleanly.
    */
   async decreaseStock(productId, quantity, client) {
     const query = `
       UPDATE products SET stock = GREATEST(0, stock - $1), updated_at = NOW()
-      WHERE id = $2 AND is_deleted = FALSE
+      WHERE id = $2
       RETURNING stock
     `;
     const db = client || pool;
@@ -126,16 +127,20 @@ const productsRepository = {
   },
 
   /**
-   * Increase stock for a product (used during purchases)
+   * Increase stock (and optionally update purchase_price) for a product (used during purchases).
+   * Allows soft-deleted products so historical offline purchases still sync cleanly.
    */
-  async increaseStock(productId, quantity, client) {
+  async increaseStock(productId, quantity, client, unitCost = null) {
     const query = `
-      UPDATE products SET stock = stock + $1, updated_at = NOW()
-      WHERE id = $2 AND is_deleted = FALSE
+      UPDATE products
+      SET stock = stock + $1,
+          purchase_price = COALESCE($3, purchase_price),
+          updated_at = NOW()
+      WHERE id = $2
       RETURNING stock
     `;
     const db = client || pool;
-    const { rows } = await db.query(query, [quantity, productId]);
+    const { rows } = await db.query(query, [quantity, productId, unitCost]);
     return rows[0];
   },
 };

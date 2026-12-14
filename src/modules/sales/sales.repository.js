@@ -96,13 +96,16 @@ const salesRepository = {
 
     const query = `
       SELECT s.*, 
-        json_agg(json_build_object(
-          'id', si.id,
-          'product_id', si.product_id,
-          'quantity', si.quantity,
-          'unit_price', si.unit_price,
-          'total_price', si.total_price
-        )) AS items
+        COALESCE(
+          json_agg(json_build_object(
+            'id', si.id,
+            'product_id', si.product_id,
+            'quantity', si.quantity,
+            'unit_price', si.unit_price,
+            'total_price', si.total_price
+          )) FILTER (WHERE si.id IS NOT NULL),
+          '[]'::json
+        ) AS items
       FROM sales s
       LEFT JOIN sale_items si ON s.id = si.sale_id
       WHERE ${whereStr}
